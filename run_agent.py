@@ -1174,6 +1174,7 @@ class AIAgent:
         skip_context_files: bool = False,
         load_soul_identity: bool = False,
         skip_memory: bool = False,
+        inject_memory_prompt: bool = True,
         session_db=None,
         parent_session_id: str = None,
         iteration_budget: "IterationBudget" = None,
@@ -1232,6 +1233,9 @@ class AIAgent:
             load_soul_identity (bool): If True, still use ~/.hermes/SOUL.md as the primary
                 identity even when skip_context_files=True. Project context files from the cwd
                 remain skipped.
+            inject_memory_prompt (bool): If False, initialize memory stores/tools but do not
+                inject MEMORY.md/USER.md or external memory provider content into the system
+                prompt. Useful for cron jobs that may write memory without reading it.
         """
         _install_safe_stdio()
 
@@ -1261,6 +1265,7 @@ class AIAgent:
         self.background_review_callback = None  # Optional sync callback for gateway delivery
         self.skip_context_files = skip_context_files
         self.load_soul_identity = load_soul_identity
+        self.inject_memory_prompt = inject_memory_prompt
         self.pass_session_id = pass_session_id
         self._credential_pool = credential_pool
         self.log_prefix_chars = log_prefix_chars
@@ -6067,7 +6072,7 @@ class AIAgent:
         # ── Volatile tier (changes per session/turn — never cached) ───
         volatile_parts: List[str] = []
 
-        if self._memory_store:
+        if self.inject_memory_prompt and self._memory_store:
             if self._memory_enabled:
                 mem_block = self._memory_store.format_for_system_prompt("memory")
                 if mem_block:
@@ -6079,7 +6084,7 @@ class AIAgent:
                     volatile_parts.append(user_block)
 
         # External memory provider system prompt block (additive to built-in)
-        if self._memory_manager:
+        if self.inject_memory_prompt and self._memory_manager:
             try:
                 _ext_mem_block = self._memory_manager.build_system_prompt()
                 if _ext_mem_block:
