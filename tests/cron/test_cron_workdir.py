@@ -266,6 +266,9 @@ class TestRunJobTerminalCwd:
             def __init__(self, **kwargs):
                 observed["skip_context_files"] = kwargs.get("skip_context_files")
                 observed["load_soul_identity"] = kwargs.get("load_soul_identity")
+                observed["skip_memory"] = kwargs.get("skip_memory")
+                observed["inject_memory_prompt"] = kwargs.get("inject_memory_prompt")
+                observed["enabled_toolsets"] = kwargs.get("enabled_toolsets")
                 observed["terminal_cwd_during_init"] = os.environ.get(
                     "TERMINAL_CWD", "_UNSET_"
                 )
@@ -337,6 +340,8 @@ class TestRunJobTerminalCwd:
         # AIAgent was built with skip_context_files=False (feature ON).
         assert observed["skip_context_files"] is False
         assert observed["load_soul_identity"] is True
+        assert observed["skip_memory"] is False
+        assert observed["inject_memory_prompt"] is False
         # TERMINAL_CWD was pointing at the job workdir while the agent ran.
         assert observed["terminal_cwd_during_init"] == str(tmp_path.resolve())
         assert observed["terminal_cwd_during_run"] == str(tmp_path.resolve())
@@ -377,6 +382,8 @@ class TestRunJobTerminalCwd:
         assert observed["skip_context_files"] is True
         # Cron still forces SOUL.md identity even when cwd context files stay off.
         assert observed["load_soul_identity"] is True
+        assert observed["skip_memory"] is False
+        assert observed["inject_memory_prompt"] is False
         # TERMINAL_CWD saw the same value during init as it had before.
         assert observed["terminal_cwd_during_init"] == before
         # And after run_job completes, it's still the sentinel (nothing

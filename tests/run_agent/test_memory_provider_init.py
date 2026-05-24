@@ -37,3 +37,44 @@ def test_blank_memory_provider_does_not_auto_enable_honcho():
     load_memory_provider.assert_not_called()
     save_config.assert_not_called()
 
+
+def test_memory_store_can_be_available_without_prompt_injection():
+    """Cron can keep MemoryStore writable without leaking memory into prompts."""
+
+    class FakeMemoryStore:
+        def __init__(self):
+            self.calls = []
+
+        def format_for_system_prompt(self, target):
+            self.calls.append(target)
+            return f"{target.upper()} BLOCK SHOULD NOT APPEAR"
+
+    with (
+        patch("hermes_cli.config.load_config", return_value={"memory": {}, "agent": {}}),
+        patch("hermes_cli.config.save_config"),
+        patch("agent.model_metadata.get_model_context_length", return_value=204_800),
+        patch("run_agent.get_tool_definitions", return_value=[]),
+        patch("run_agent.check_toolset_requirements", return_value={}),
+        patch("run_agent.OpenAI"),
+    ):
+        from run_agent import AIAgent
+
+        agent = AIAgent(
+            api_key="test-key-1234567890",
+            base_url="https://openrouter.ai/api/v1",
+            quiet_mode=True,
+            skip_context_files=True,
+            skip_memory=True,
+            inject_memory_prompt=False,
+        )
+
+    fake_store = FakeMemoryStore()
+    agent._memory_store = fake_store  # type: ignore[assignment]
+    agent._memory_enabled = True
+    agent._user_profile_enabled = True
+
+    parts = agent._build_system_prompt_parts()
+
+    assert "BLOCK SHOULD NOT APPEAR" not in parts["volatile"]
+    assert fake_store.calls == []
+
